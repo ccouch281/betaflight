@@ -73,6 +73,7 @@ const ratesSettingsLimits_t ratesSettingLimits[RATES_TYPE_COUNT] = {
     [RATES_TYPE_KISS]       = { 255,  99, 100 },
     [RATES_TYPE_ACTUAL]     = { 200, 200, 100 },
     [RATES_TYPE_QUICK]      = { 255, 200, 100 },
+    [RATES_TYPE_EASY]       = { 255, 255, 255 },
 };
 
 void loadControlRateProfile(void)

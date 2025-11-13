@@ -879,6 +879,10 @@ void initRcProcessing(void)
     case RATES_TYPE_QUICK:
         applyRates = applyQuickRates;
         break;
+    case RATES_TYPE_EASY:
+        applyRates = applyEasyRates;
+        initEasyRatesCurve();
+        break;
     }
 
 #ifdef USE_RC_SMOOTHING_FILTER
@@ -924,3 +928,47 @@ rcSmoothingFilter_t *getRcSmoothingData(void)
     return &rcSmoothingData;
 }
 #endif // USE_RC_SMOOTHING_FILTER
+
+#define EASY_RATES_LUT_SIZE 512
+static float easyRatesCurve[3][EASY_RATES_LUT_SIZE];
+
+static void initEasyRatesCurve(void)
+{
+    for (int axis = 0; axis < 3; axis++) {
+		// scale the 8-bit values and calculate exponent
+        const float maxRotationSpeed = (float)currentControlRateProfile->rcExpo[axis] * (CONTROL_RATE_CONFIG_RATE_LIMIT_MAX / 255.0f);
+        const float precision = (float)currentControlRateProfile->rcRates[axis] / 100.0f;
+        const float transition = (float)currentControlRateProfile->rates[axis] / 100.0f;
+        const float exponent = 20.0f * transition;
+        
+		// build lookup table using the easy rates formula
+		// f(x) = x * maxRotationSpeed * (precision * abs(x)^(20 * transition) + (1 - precision))
+        for (int i = 0; i < EASY_RATES_LUT_SIZE; i++) {
+            const float stickPosition = (float)i / (EASY_RATES_LUT_SIZE - 1);
+            const float powerTerm = powf(stickPosition, exponent);
+            const float curveFactor = precision * powerTerm + (1.0f - precision);
+            easyRatesCurve[axis][i] = maxRotationSpeed * curveFactor;
+        }
+    }
+}
+
+static float applyEasyRates(const int axis, float rcCommandf, const float rcCommandfAbs)
+{
+	// find position
+    const float tablePosition = rcCommandfAbs * (EASY_RATES_LUT_SIZE - 1);
+    const int lowerIndex = (int)tablePosition;
+    const float interpolationFraction = tablePosition - (float)lowerIndex;
+    
+    float angleRate;
+    
+    // check boundry
+    if (lowerIndex >= EASY_RATES_LUT_SIZE - 1) {
+        angleRate = easyRatesCurve[axis][EASY_RATES_LUT_SIZE - 1];
+    } else {
+		// lookup value and interpolate
+        const float lowerValue = easyRatesCurve[axis][lowerIndex];
+        const float upperValue = easyRatesCurve[axis][lowerIndex + 1];
+        angleRate = lowerValue + interpolationFraction * (upperValue - lowerValue);
+    }    
+    return rcCommandf * angleRate;
+}

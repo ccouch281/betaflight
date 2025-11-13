@@ -413,7 +413,7 @@ static const char * const lookupTableGyroOverflowCheck[] = {
 #endif
 
 static const char * const lookupTableRatesType[] = {
-    "BETAFLIGHT", "RACEFLIGHT", "KISS", "ACTUAL", "QUICK"
+    "BETAFLIGHT", "RACEFLIGHT", "KISS", "ACTUAL", "QUICK", "EASY"
 };
 
 #ifdef USE_OVERCLOCK
